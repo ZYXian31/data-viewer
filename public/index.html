@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据标注查看器</title>
+    <link rel="stylesheet" href="/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 顶部工具栏 -->
+        <div class="toolbar">
+            <div class="file-selector">
+                <label>数据文件：</label>
+                <input type="text" id="filePathInput" hidden
+                       value="../api_results/free_interaction_queries_gpt_result.jsonl"
+                       placeholder="输入相对或绝对路径">
+                <button id="loadFileBtn" class="btn-primary" hidden>加载文件</button>
+                <button id="openFileBtn" class="btn-primary">打开 JSONL 文件</button>
+                <input id="localFileInput" type="file" accept=".jsonl,application/x-ndjson" hidden>
+                <span id="selectedFileName" class="selected-file-name">未选择文件</span>
+            </div>
+            <div class="file-info" id="fileInfo">
+                <span id="fileStatus">未加载文件</span>
+                <span id="progressStatus" class="progress-status"></span>
+            </div>
+        </div>
+
+        <!-- 导航栏 -->
+        <div class="navigation">
+            <div class="nav-controls">
+                <button id="firstBtn" class="btn" title="第一行">⏮</button>
+                <button id="prevBtn" class="btn" title="上一行">◀</button>
+
+                <div class="line-selector">
+                    <label>行号：</label>
+                    <input type="number" id="lineInput" min="1" value="1">
+                    <span id="totalLines"> / 0</span>
+                </div>
+
+                <button id="nextBtn" class="btn" title="下一行">▶</button>
+                <button id="lastBtn" class="btn" title="最后一行">⏭</button>
+                <button id="goToBtn" class="btn-primary">跳转</button>
+            </div>
+
+            <div class="view-controls">
+                <button id="expandAllBtn" class="btn">全部展开</button>
+                <button id="collapseAllBtn" class="btn">全部折叠</button>
+                <button id="copyJsonBtn" class="btn">复制JSON</button>
+                <button id="showStatsBtn" class="btn-primary">标注进度</button>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <!-- 左侧树形视图 -->
+            <div class="tree-panel">
+                <div class="panel-header">
+                    <h3>JSON 结构</h3>
+                    <div class="search-box">
+                        <input type="text" id="searchInput" placeholder="搜索字段...">
+                    </div>
+                </div>
+                <div class="tree-view" id="treeView">
+                    <div class="empty-state">请加载文件并选择行号</div>
+                </div>
+            </div>
+
+            <div id="paneResizer" class="pane-resizer" role="separator"
+                 aria-label="调整 JSON 结构与字段浮窗的宽度"
+                 aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"
+                 aria-valuenow="50" tabindex="0" title="拖动调整宽度，双击恢复对半"></div>
+
+            <!-- 右侧详细值显示 -->
+            <div class="value-panel">
+                <div class="panel-header">
+                    <h3>字段浮窗 <span id="windowCount" class="window-count">0</span></h3>
+                    <div class="window-actions">
+                        <button id="tileWindowsBtn" class="btn">平铺</button>
+                        <button id="closeAllWindowsBtn" class="btn">关闭全部</button>
+                    </div>
+                </div>
+                <div class="value-view field-window-workspace" id="valueView">
+                    <div id="valueEmptyState" class="empty-state">点击左侧字段打开浮窗</div>
+                </div>
+            </div>
+
+            <div id="aiResizer" class="pane-resizer ai-resizer" role="separator"
+                 aria-label="调整 AI 对话栏宽度" aria-orientation="vertical"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="22" tabindex="0"></div>
+
+            <aside id="aiPanel" class="ai-panel">
+                <div class="panel-header ai-panel-header">
+                    <h3>AI 对话</h3>
+                    <div class="ai-header-actions">
+                        <select id="aiConversationSelect" title="历史对话"></select>
+                        <button id="newAiConversationBtn" class="btn" title="新建对话">+新建</button>
+                        <button id="collapseAiBtn" class="btn" title="收起 AI 对话栏">»</button>
+                    </div>
+                </div>
+                <div id="aiMessages" class="ai-messages">
+                    <div class="ai-empty">可以让 AI 帮你理解当前 JSON</div>
+                </div>
+                <div class="ai-controls">
+                    <textarea id="aiQuestion" placeholder="输入关于当前 JSON 的问题…"></textarea>
+                    <div id="contextHint" class="context-hint">当前 JSON 尚未加入对话；开启后将在下一次发送时加入一次。</div>
+                    <div class="ai-composer-footer">
+                        <label class="context-chip">
+                            <input id="includeJsonContext" type="checkbox" checked>
+                            <span>+ JSON</span>
+                        </label>
+                        <label class="model-control">
+                            <select id="deepSeekModel" aria-label="选择 DeepSeek 模型">
+                                <option value="deepseek-v4-flash">V4 Flash</option>
+                                <option value="deepseek-v4-pro">V4 Pro</option>
+                            </select>
+                        </label>
+                        <div class="thinking-slider-control" title="off / low / high / max">
+                            <input id="thinkingLevel" type="range" min="0" max="3" step="1" value="2">
+                            <strong id="thinkingLevelLabel">high</strong>
+                        </div>
+                        <button id="sendAiBtn" class="ai-send-btn" title="发送">↑</button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <button id="openAiBtn" class="ai-launcher" hidden>AI 对话</button>
+
+        <div id="annotationResizer" class="annotation-resizer" role="separator"
+             aria-label="调整标注区高度" aria-orientation="horizontal"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="18" tabindex="0"></div>
+
+        <!-- 标注面板 -->
+        <div class="annotation-panel">
+            <div class="panel-header">
+                <h3>标注信息</h3>
+                <div class="annotation-actions">
+                    <button id="saveAnnotationBtn" class="btn-primary">保存标注</button>
+                    <button id="exportJsonBtn" class="btn">导出JSONL</button>
+                    <button id="exportCsvBtn" class="btn">导出CSV</button>
+                </div>
+            </div>
+            <div class="annotation-content">
+                <textarea id="annotationText" placeholder="在此处添加标注信息..."></textarea>
+                <div class="annotation-tags">
+                    <button class="tag-btn" data-tag="正确">✓ 正确</button>
+                    <button class="tag-btn" data-tag="错误">✗ 错误</button>
+                    <button class="tag-btn" data-tag="需要修改">⚠ 需要修改</button>
+                    <button class="tag-btn" data-tag="待审核">? 待审核</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 标注进度弹窗 -->
+    <div id="statsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>标注进度统计</h2>
+                <span class="modal-close" id="closeStatsModal">&times;</span>
+            </div>
+            <div class="modal-body" id="statsContent">
+                <div class="loading">加载统计信息中...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/vendor/katex/katex.min.js"></script>
+    <script src="/vendor/katex/contrib/auto-render.min.js"></script>
+    <script src="field-window-state.js"></script>
+    <script src="viewer-utils.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
