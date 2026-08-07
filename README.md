@@ -81,7 +81,7 @@ Data Viewer 把查看、AI 分析和人工标注放在同一个界面中，并�
 ### 安装
 
 ```bash
-git clone https://github.com/<your-github-username>/data-viewer.git
+git clone https://github.com/ZYXian31/data-viewer.git
 cd data-viewer
 npm install
 npm start
